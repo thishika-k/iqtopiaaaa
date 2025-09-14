@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iqtopia - Gamified Learning</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <!-- Tone.js for sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"></script>
+  <style>
+    /*
+      Base styles for the pixel theme.
+      This re-implements the original pixel-style from your styles.css
+      and adapts it for the new layout.
+    */
+    body {
+      font-family: 'Press Start 2P', cursive;
+      margin: 0;
+      padding: 0;
+      background-color: #a3d9ff; /* Sky blue */
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      image-rendering: pixelated;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Main container and layout */
+    .main-container {
+      width: 90%;
+      max-width: 900px;
+      background-color: rgba(255, 255, 255, 0.85);
+      padding: 30px 20px;
+      border: 6px solid #000;
+      box-shadow: 8px 8px 0px #333;
+      text-align: center;
+      z-index: 10;
+      position: relative;
+    }
+
+    /* Pixel cloud blocks from your original CSS */
+    .cloud {
+      width: 10px;
+      height: 10px;
+      background-color: #fff;
+      position: absolute;
+      box-shadow:
+        10px 0 #fff,
+        20px 0 #fff,
+        0 10px #fff,
+        10px 10px #fff,
+        20px 10px #fff,
+        30px 10px #fff,
+        10px 20px #fff,
+        20px 20px #fff;
+    }
+
+    .cloud:nth-child(1) { top: 20px; left: 40px; }
+    .cloud:nth-child(2) { top: 80px; left: 200px; transform: scale(1.2); }
+    .cloud:nth-child(3) { top: 50px; right: 100px; transform: scale(0.8); }
+    .cloud:nth-child(4) { bottom: 60px; left: 80px; transform: scale(1.1); }
+
+    /* Heading and text styles */
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 30px;
+      color: #000;
+    }
+
+    .card {
+      background-color: #f0e68c;
+      border: 4px solid #000;
+      box-shadow: 6px 6px 0px #333;
+      padding: 20px;
+      transition: transform 0.2s ease;
+      cursor: pointer;
+    }
+
+    .card:hover {
+      transform: translate(-3px, -3px);
+      box-shadow: 9px 9px 0px #333;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      margin-top: 10px;
+      margin-bottom: 5px;
+    }
+
+    .card p {
+      font-size: 0.6rem;
+      color: #555;
+    }
+
+    /* Button styles */
+    button, .card .play-button {
+      background-color: #000;
+      color: #fff;
+      border: 4px solid #fff;
+      padding: 10px 20px;
+      font-size: 0.6rem;
+      cursor: pointer;
+      box-shadow: 4px 4px 0px #333;
+      font-family: 'Press Start 2P', cursive;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover, .card .play-button:hover {
+      background-color: #333;
+      box-shadow: 6px 6px 0px #333;
+    }
+    
+    /* Modal styles */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 100;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.7);
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content {
+      background-color: #a3d9ff;
+      border: 6px solid #000;
+      box-shadow: 8px 8px 0px #333;
+      padding: 20px;
+      width: 90%;
+      max-width: 600px;
+      position: relative;
+    }
+    .close-button {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    
+    .course-content, .game-content {
+      text-align: left;
+      line-height: 1.5;
+    }
+
+    .game-canvas {
+      width: 100%;
+      height: 300px;
+      background-color: #fff;
+      border: 4px solid #000;
+    }
+
+    .auth-section {
+      text-align: center;
+    }
+    
+    .auth-section h2 {
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+    }
+    
+    .auth-section input, .auth-section select {
+      font-family: 'Press Start 2P', cursive;
+      border: 3px solid #000;
+      padding: 8px;
+      font-size: 0.7rem;
+      margin-bottom: 10px;
+      width: 80%;
+      box-sizing: border-box;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+      text-align: left;
+      font-size: 0.7rem;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+  
+  <!-- Pixel clouds -->
+  <div class="cloud"></div>
+  <div class="cloud"></div>
+  <div class="cloud"></div>
+  <div class="cloud"></div>
+  
+  <!-- Main Container -->
+  <div class="main-container">
+
+    <!-- Login/Signup Section -->
+    <section id="login-section" class="auth-section">
+      <h1 style="margin-bottom: 20px;">Iqtopia Login</h1>
+      <p style="font-size: 0.7rem; margin-bottom: 20px;">Caregivers can log in with their email to save a child's progress.</p>
+      <input type="email" id="email-input" placeholder="Caregiver Email" autocomplete="email">
+      <button onclick="login()">Login / Sign Up</button>
+      <div id="login-message" style="font-size: 0.6rem; color: #d32f2f; margin-top: 10px;"></div>
+    </section>
+
+    <!-- Personalization Section -->
+    <section id="personalization-section" class="auth-section" style="display: none;">
+      <h1 style="margin-bottom: 20px;">Child's Profile</h1>
+      <p style="font-size: 0.7rem; margin-bottom: 20px;">Please enter your child's details to create a personalized learning path.</p>
+      <div class="form-group">
+        <label for="child-name">Child's Name:</label>
+        <input type="text" id="child-name" placeholder="Child's Name">
+      </div>
+      <div class="form-group">
+        <label for="child-age">Child's Age (6-12):</label>
+        <input type="number" id="child-age" min="6" max="12" placeholder="Age">
+      </div>
+      <div class="form-group">
+        <label for="difficulty">Primary Difficulty:</label>
+        <select id="difficulty">
+          <option value="Speech">Speech</option>
+          <option value="Hearing">Hearing</option>
+          <option value="Both">Both</option>
+          <option value="None">None</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="learning-speed">Learning Speed:</label>
+        <select id="learning-speed">
+          <option value="Slow">Slow</option>
+          <option value="Average">Average</option>
+          <option value="Fast">Fast</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="interests">Interests (e.g., music, animals, cars):</label>
+        <input type="text" id="interests" placeholder="Interests">
+      </div>
+      <button onclick="saveProfile()">Save Profile</button>
+      <div id="save-message" style="font-size: 0.6rem; color: #d32f2f; margin-top: 10px;"></div>
+    </section>
+    
+    <!-- Main Iqtopia Page -->
+    <section id="main-section" style="display: none;">
+      <header class="text-center mb-10">
+        <h1>Iqtopia</h1>
+        <p style="font-size: 0.6rem; margin-top: -10px;">Gamified learning for everyone!</p>
+      </header>
+      
+      <!-- Navigation Buttons -->
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 20px;">
+        <button id="courses-btn" onclick="showSection('courses')">Courses</button>
+        <button id="games-btn" onclick="showSection('games')">Games</button>
+        <button onclick="showModal('iq-test-modal')">IQ Test</button>
+        <button onclick="logout()">Logout</button>
+      </div>
+      
+      <!-- Content Area -->
+      <main>
+        
+        <!-- Courses Section -->
+        <section id="courses-section" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
+          <div class="card" onclick="showCourse('speech')">
+            <div style="font-size: 3rem; margin-bottom: 10px;">🎤</div>
+            <h2>Speech Development 101</h2>
+            <p>A foundational course on phonetics, articulation, and building confidence in communication.</p>
+          </div>
+          <div class="card" onclick="showCourse('hearing')">
+            <div style="font-size: 3rem; margin-bottom: 10px;">👂</div>
+            <h2>Hearing Skills Basics</h2>
+            <p>Interactive lessons on sound recognition, auditory training, and listening exercises.</p>
+          </div>
+          <div class="card" onclick="showCourse('social')">
+            <div style="font-size: 3rem; margin-bottom: 10px;">🗣️</div>
+            <h2>Social Skills Academy</h2>
+            <p>Learn about turn-taking, expressing emotions, and making friends in a safe environment.</p>
+          </div>
+          <div class="card" onclick="showCourse('sign')">
+            <div style="font-size: 3rem; margin-bottom: 10px;">🤟</div>
+            <h2>Sign Language Basics</h2>
+            <p>Learn fundamental signs for common words and phrases.</p>
+          </div>
+        </section>
+        
+        <!-- Games Section (hidden by default) -->
+        <section id="games-section" style="display: none; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px;">
+          <div class="card" onclick="showGame('phonics')">
+            <div style="font-size: 3rem; margin-bottom: 10px;">🧩</div>
+            <h2>Phonics Puzzle</h2>
+            <p>A game to practice sound recognition and letter-sound associations in a fun way.</p>
+          </div>
+          <div class="card" onclick="showGame('expression')">
+            <div style="font-size: 3rem; margin-bottom: 10px;">♟️</div>
+            <h2>Expression Quest</h2>
+            <p>An adventure game where children learn to identify and express different emotions.</p>
+          </div>
+          <div class="card" onclick="showGame('robot')">
+            <div style="font-size: 3rem; margin-bottom: 10px;">🤖</div>
+            <h2>Robot Chat</h2>
+            <p>A social simulation game where children practice conversational turn-taking with a friendly robot.</p>
+          </div>
+          <div class="card" onclick="showGame('shapes')">
+            <div style="font-size: 3rem; margin-bottom: 10px;">🔺</div>
+            <h2>Shape & Sound Match</h2>
+            <p>A game to practice identifying and saying different shapes.</p>
+          </div>
+        </section>
+        
+      </main>
+    </section>
+    
+  </div>
+  
+  <!-- IQ Test Modal -->
+  <div id="iq-test-modal" class="modal">
+    <div class="modal-content">
+      <span class="close-button" onclick="closeModal('iq-test-modal')">X</span>
+      <h3 style="font-size: 1.2rem; margin-top: 0;">Iqtopia IQ Test</h3>
+      <p style="font-size: 0.7rem; margin-bottom: 20px;">This test will help us understand your learning style and abilities to create a personalized path just for you.</p>
+      <button onclick="showMessage('This test is a placeholder. A personalized IQ test module will be available in future versions.')">Begin Test</button>
+    </div>
+  </div>
+
+  <!-- Course Modal (for all courses) -->
+  <div id="course-modal" class="modal">
+    <div class="modal-content">
+      <span class="close-button" onclick="closeModal('course-modal')">X</span>
+      <div id="course-container">
+        <!-- Course content will be dynamically rendered here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Modal (for all games) -->
+  <div id="game-modal" class="modal">
+    <div class="modal-content">
+      <span class="close-button" onclick="closeModal('game-modal')">X</span>
+      <div id="game-container">
+        <!-- Game content will be dynamically rendered here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Message Modal (replaces alert) -->
+  <div id="message-modal" class="modal">
+    <div class="modal-content">
+      <span class="close-button" onclick="closeModal('message-modal')">X</span>
+      <p id="message-text" style="font-size: 0.8rem; margin: 20px 0;"></p>
+      <button onclick="closeModal('message-modal')">OK</button>
+    </div>
+  </div>
+  
+  <script>
+    const __app_id = "default-app-id";
+    const __firebase_config = '{}';
+    const __initial_auth_token = "";
+
+    // Firebase initialization variables
+    let db;
+    let auth;
+    let userId;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      // Initialize Firebase
+      try {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = firebase.initializeApp(firebaseConfig);
+        db = app.firestore();
+        auth = app.auth();
+        firebase.firestore.setLogLevel('debug');
+      } catch (e) {
+        console.error("Firebase initialization failed:", e);
+        document.getElementById('login-message').textContent = "Firebase initialization failed. Check your configuration.";
+        return;
+      }
+      
+      // Listen for auth state changes
+      auth.onAuthStateChanged(async (user) => {
+        if (user) {
+          userId = user.uid;
+          await checkProfileAndRedirect();
+        } else {
+          // If no user, show the login page
+          showSection('login');
+        }
+      });
+    });
+
+    // --- Authentication Functions ---
+    async function login() {
+      const email = document.getElementById('email-input').value;
+      const loginMessage = document.getElementById('login-message');
+
+      if (!email) {
+        loginMessage.textContent = 'Please enter a valid email address.';
+        return;
+      }
+
+      try {
+        loginMessage.textContent = 'Logging in...';
+        // Use anonymous auth as a placeholder for a real auth system.
+        await auth.signInAnonymously();
+        // A listener will handle the rest.
+      } catch (error) {
+        console.error("Login failed:", error);
+        loginMessage.textContent = 'Login failed. Please try again.';
+      }
+    }
+
+    async function checkProfileAndRedirect() {
+      const docRef = db.collection('artifacts').doc(__app_id).collection('users').doc(userId);
+      try {
+        const docSnap = await docRef.get();
+        if (docSnap.exists) {
+          showSection('main');
+          // Start with courses section
+          document.getElementById('courses-section').style.display = 'grid';
+          document.getElementById('games-section').style.display = 'none';
+        } else {
+          showSection('personalization');
+        }
+      } catch (e) {
+        console.error("Error checking profile:", e);
+        showMessage("An error occurred while loading your profile.");
+      }
+    }
+
+    async function saveProfile() {
+      const childName = document.getElementById('child-name').value;
+      const childAge = document.getElementById('child-age').value;
+      const difficulty = document.getElementById('difficulty').value;
+      const learningSpeed = document.getElementById('learning-speed').value;
+      const interests = document.getElementById('interests').value;
+      const saveMessage = document.getElementById('save-message');
+
+      if (!childName || !childAge) {
+        saveMessage.textContent = 'Please fill in all required fields.';
+        return;
+      }
+
+      const profileData = {
+        childName,
+        childAge: parseInt(childAge),
+        difficulty,
+        learningSpeed,
+        interests,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      try {
+        saveMessage.textContent = 'Saving profile...';
+        const docRef = db.collection('artifacts').doc(__app_id).collection('users').doc(userId);
+        await docRef.set(profileData);
+        saveMessage.textContent = 'Profile saved! Redirecting...';
+        await checkProfileAndRedirect();
+      } catch (e) {
+        console.error("Error saving profile:", e);
+        saveMessage.textContent = 'Error saving profile. Please try again.';
+      }
+    }
+
+    function logout() {
+      auth.signOut().then(() => {
+        showSection('login');
+      }).catch((error) => {
+        console.error("Logout failed:", error);
+      });
+    }
+
+    // --- Sound Logic ---
+    const synth = new Tone.Synth().toDestination();
+    function playTone(note) { synth.triggerAttackRelease(note, "8n"); }
+    function speak(text) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // --- Game Data ---
+    const games = {
+      phonics: {
+        title: "Phonics Puzzle",
+        description: "Match the word to its starting sound!",
+        questions: [
+          { word: "ball", sound: "B" },
+          { word: "cat", sound: "C" },
+          { word: "dog", sound: "D" }
+        ],
+        currentIndex: 0
+      },
+      expression: {
+        title: "Expression Quest",
+        description: "Match the emoji to the correct emotion!",
+        questions: [
+          { emoji: "😊", emotion: "Happy" },
+          { emoji: "😔", emotion: "Sad" },
+          { emoji: "😡", emotion: "Angry" }
+        ],
+        currentIndex: 0
+      },
+      robot: {
+        title: "Robot Chat",
+        description: "Talk to a friendly robot! Type a message and press 'Send'.",
+      },
+      shapes: {
+        title: "Shape & Sound Match",
+        description: "Identify the shape and click the correct name!",
+        questions: [
+          { shape: "🔺", correct: "Triangle", options: ["Circle", "Square", "Triangle"] },
+          { shape: "⚪", correct: "Circle", options: ["Oval", "Circle", "Hexagon"] },
+          { shape: "⬛", correct: "Square", options: ["Square", "Rectangle", "Pentagon"] },
+          { shape: "⭐", correct: "Star", options: ["Heart", "Star", "Pentagon"] }
+        ],
+        currentIndex: 0
+      }
+    };
+
+    // --- Course Data ---
+    const courses = {
+      speech: {
+        title: "Speech Development 101",
+        lessons: [
+          {
+            type: "lesson",
+            title: "Lesson 1: The 'B' Sound",
+            content: "Hello, future speaker! Today, we're going to practice the 'B' sound. The 'B' sound is made by putting your lips together and puffing out a little air. Try saying 'Buh!'. Now, let's practice some words with 'B':"
+          },
+          {
+            type: "practice",
+            title: "Lesson 2: Sounding Out Words",
+            instructions: "Listen to the word and then click on the correct one.",
+            questions: [
+              { word: "ball", sound: "B", options: ["ball", "fall", "tall"] },
+              { word: "cat", sound: "C", options: ["cat", "bat", "mat"] }
+            ],
+            currentIndex: 0
+          }
+        ]
+      },
+      hearing: {
+        title: "Hearing Skills Basics",
+        lessons: [
+          {
+            type: "lesson",
+            title: "Lesson 1: What Do You Hear?",
+            content: "Let's test your ears! I will play a sound, and you tell me what animal you hear."
+          },
+          {
+            type: "sound-game",
+            title: "Lesson 2: Guess the Animal",
+            instructions: "Click the speaker to hear the sound, then guess the animal!",
+            questions: [
+              { animal: "Dog", sound: ["G4", "E4", "C4"], options: ["Dog", "Cat", "Cow"] },
+              { animal: "Cat", sound: ["G3", "B3", "E3"], options: ["Dog", "Cat", "Cow"] }
+            ],
+            currentIndex: 0
+          }
+        ]
+      },
+      social: {
+        title: "Social Skills Academy",
+        lessons: [
+          {
+            type: "lesson",
+            title: "Lesson 1: Turn-Taking in Conversation",
+            content: "Talking is like playing a game! We take turns. One person speaks, then the next. Let's practice with a friend!"
+          },
+          {
+            type: "dialogue",
+            title: "Lesson 2: What would you say?",
+            instructions: "Read the dialogue and choose the best response.",
+            scenarios: [
+              {
+                dialogue: "Friend: 'I like playing outside.'",
+                question: "What would you say next?",
+                options: [
+                  "Me too!",
+                  "The sky is blue.",
+                  "Do you have a fish?"
+                ],
+                correct: "Me too!"
+              }
+            ],
+            currentIndex: 0
+          }
+        ]
+      },
+      sign: {
+        title: "Sign Language Basics",
+        lessons: [
+          {
+            type: "lesson",
+            title: "Lesson 1: Hello & Goodbye",
+            content: "Sign language uses hand movements to communicate. Today, we will learn how to sign 'Hello' and 'Goodbye'."
+          },
+          {
+            type: "sign-lesson",
+            title: "Lesson 2: Practice Your Signs",
+            instructions: "Watch the animation and practice the signs. Click 'Hello' or 'Goodbye' to see the sign again!",
+            signs: [
+              {
+                word: "Hello",
+                gif: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3YjExM2Fna2NpaTh2dnBqazF2ZWZkM284dzV1cDNtNG00czg4cjZ3YW9kbCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/LzMO0vT4c606mF2rJc/giphy.gif"
+              },
+              {
+                word: "Goodbye",
+                gif: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3YjExZGFscGdkb21xOWt0azUxaWJkdGhmNG5jNnFobXdxa2gwcTZvb3d1MCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/vA8s37E58GvGgWnEwR/giphy.gif"
+              }
+            ],
+            currentIndex: 0
+          }
+        ]
+      }
+    };
+    
+    // --- General Functions ---
+    function showSection(sectionId) {
+      const sections = ['login', 'personalization', 'main'];
+      sections.forEach(id => {
+        const section = document.getElementById(id + '-section');
+        if (id === sectionId) {
+          section.style.display = 'block';
+        } else {
+          section.style.display = 'none';
+        }
+      });
+      // Handle sub-sections within the main page
+      if (sectionId === 'main') {
+        const mainSubSections = ['courses-section', 'games-section'];
+        mainSubSections.forEach(id => {
+          const subSection = document.getElementById(id);
+          if (id === 'courses-section') {
+            subSection.style.display = 'grid';
+          } else {
+            subSection.style.display = 'none';
+          }
+        });
+      }
+    }
+
+    function showModal(modalId) { document.getElementById(modalId).style.display = 'flex'; }
+    function closeModal(modalId) { document.getElementById(modalId).style.display = 'none'; }
+    function showMessage(message) {
+      document.getElementById('message-text').textContent = message;
+      showModal('message-modal');
+    }
+
+    // --- Course Functions ---
+    let currentCourseId;
+    function showCourse(courseId) {
+      currentCourseId = courseId;
+      const course = courses[courseId];
+      if (course) {
+        course.currentIndex = 0;
+        renderCourseLesson(courseId);
+        showModal('course-modal');
+      }
+    }
+
+    function renderCourseLesson(courseId) {
+      const courseContainer = document.getElementById('course-container');
+      courseContainer.innerHTML = '';
+      const course = courses[courseId];
+      const lesson = course.lessons[course.currentIndex];
+
+      if (!lesson) {
+        showMessage(`You've completed the ${course.title} course! Great job!`);
+        closeModal('course-modal');
+        return;
+      }
+      
+      const lessonTitle = document.createElement('h3');
+      lessonTitle.style = "font-size: 1.2rem; margin-top: 0; text-align: center;";
+      lessonTitle.textContent = `${course.title}: ${lesson.title}`;
+      courseContainer.appendChild(lessonTitle);
+
+      const contentArea = document.createElement('div');
+      contentArea.style = "text-align: center; line-height: 1.5;";
+      contentArea.innerHTML = `
+        <p style="font-size: 0.7rem; margin-bottom: 20px;">${lesson.content || lesson.instructions}</p>
+      `;
+
+      if (lesson.type === 'practice') {
+        renderPracticeGame(contentArea, lesson);
+      } else if (lesson.type === 'sound-game') {
+        renderSoundGame(contentArea, lesson);
+      } else if (lesson.type === 'dialogue') {
+        renderDialogue(contentArea, lesson);
+      } else if (lesson.type === 'sign-lesson') {
+        renderSignLesson(contentArea, lesson);
+      } else {
+        const nextButton = document.createElement('button');
+        nextButton.textContent = "Next";
+        nextButton.onclick = () => {
+          courses[currentCourseId].currentIndex++;
+          renderCourseLesson(currentCourseId);
+        };
+        contentArea.appendChild(nextButton);
+      }
+      
+      courseContainer.appendChild(contentArea);
+    }
+
+    function renderPracticeGame(container, lesson) {
+      const question = lesson.questions[lesson.currentIndex];
+      if (!question) {
+        showMessage(`You've completed this lesson!`);
+        courses[currentCourseId].currentIndex++;
+        renderCourseLesson(currentCourseId);
+        return;
+      }
+      
+      const questionArea = document.createElement('div');
+      questionArea.innerHTML = `
+        <h4 style="font-size: 0.8rem; margin-bottom: 10px;">Click to hear: "${question.word}"</h4>
+        <div style="display: flex; justify-content: center; gap: 10px;">
+          <button onclick="speak('${question.word}');">Listen</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px;">
+          ${question.options.map(option => `<button onclick="checkPracticeAnswer('${option}', '${question.word}')">${option}</button>`).join('')}
+        </div>
+      `;
+      container.appendChild(questionArea);
+    }
+
+    function checkPracticeAnswer(selected, correct) {
+      if (selected === correct) {
+        playTone("C5");
+        showMessage("Correct!");
+        courses[currentCourseId].lessons[courses[currentCourseId].currentIndex].currentIndex++;
+        renderCourseLesson(currentCourseId);
+      } else {
+        playTone("C3");
+        showMessage("Try again!");
+      }
+    }
+
+    function renderSoundGame(container, lesson) {
+      const question = lesson.questions[lesson.currentIndex];
+      if (!question) {
+        showMessage("You've completed this lesson!");
+        courses[currentCourseId].currentIndex++;
+        renderCourseLesson(currentCourseId);
+        return;
+      }
+      
+      const questionArea = document.createElement('div');
+      questionArea.innerHTML = `
+        <h4 style="font-size: 0.8rem; margin-bottom: 10px;">What animal makes this sound?</h4>
+        <div style="font-size: 3rem; margin-bottom: 20px; cursor: pointer;" onclick="playAnimalSound(${JSON.stringify(question.sound)})">🔊</div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;">
+          ${question.options.map(option => `<button onclick="checkAnimalSoundAnswer('${option}', '${question.animal}')">${option}</button>`).join('')}
+        </div>
+      `;
+      container.appendChild(questionArea);
+    }
+
+    async function playAnimalSound(notes) {
+      const now = Tone.now();
+      for (let i = 0; i < notes.length; i++) {
+        synth.triggerAttackRelease(notes[i], "8n", now + i * 0.5);
+      }
+    }
+
+    function checkAnimalSoundAnswer(selected, correct) {
+      if (selected === correct) {
+        playTone("C5");
+        showMessage("Correct!");
+        courses[currentCourseId].lessons[courses[currentCourseId].currentIndex].currentIndex++;
+        renderCourseLesson(currentCourseId);
+      } else {
+        playTone("C3");
+        showMessage("Try again!");
+      }
+    }
+
+    function renderDialogue(container, lesson) {
+      const scenario = lesson.scenarios[lesson.currentIndex];
+      if (!scenario) {
+        showMessage("You've completed this lesson!");
+        courses[currentCourseId].currentIndex++;
+        renderCourseLesson(currentCourseId);
+        return;
+      }
+      
+      const scenarioArea = document.createElement('div');
+      scenarioArea.innerHTML = `
+        <div style="background: #fff; border: 4px solid #000; padding: 10px; margin-bottom: 10px; font-size: 0.7rem; text-align: left;">
+          <p><strong>Friend:</strong> ${scenario.dialogue}</p>
+        </div>
+        <h4 style="font-size: 0.8rem; margin-bottom: 10px; text-align: center;">${scenario.question}</h4>
+        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;">
+          ${scenario.options.map(option => `<button onclick="checkDialogueAnswer('${option}', '${scenario.correct}')">${option}</button>`).join('')}
+        </div>
+      `;
+      container.appendChild(scenarioArea);
+    }
+
+    function checkDialogueAnswer(selected, correct) {
+      if (selected === correct) {
+        playTone("C5");
+        showMessage("That's a great response!");
+        courses[currentCourseId].lessons[courses[currentCourseId].currentIndex].currentIndex++;
+        renderCourseLesson(currentCourseId);
+      } else {
+        playTone("C3");
+        showMessage("That's not the best response. Try again!");
+      }
+    }
+
+    function renderSignLesson(container, lesson) {
+      const sign = lesson.signs[lesson.currentIndex];
+      if (!sign) {
+        showMessage("You've completed this lesson!");
+        courses[currentCourseId].currentIndex++;
+        renderCourseLesson(currentCourseId);
+        return;
+      }
+
+      const lessonArea = document.createElement('div');
+      lessonArea.innerHTML = `
+        <div style="background: #fff; border: 4px solid #000; padding: 10px; margin-bottom: 10px;">
+          <img src="${sign.gif}" alt="${sign.word} sign" style="width: 100%; max-width: 200px;">
+        </div>
+        <h4 style="font-size: 0.8rem; margin-bottom: 10px;">Click the button to hear the word!</h4>
+        <button onclick="speak('${sign.word}')">${sign.word}</button>
+        <button onclick="nextSignLesson()">Next Sign</button>
+      `;
+      container.appendChild(lessonArea);
+    }
+
+    function nextSignLesson() {
+      const course = courses[currentCourseId];
+      const lesson = course.lessons[course.currentIndex];
+      lesson.currentIndex++;
+      if (lesson.currentIndex < lesson.signs.length) {
+        renderCourseLesson(currentCourseId);
+      } else {
+        showMessage("You've completed this lesson!");
+        course.currentIndex++;
+        renderCourseLesson(currentCourseId);
+      }
+    }
+
+    // --- Game Functions (moved to bottom for clarity) ---
+    function showGame(gameId) {
+      const gameContainer = document.getElementById('game-container');
+      gameContainer.innerHTML = '';
+      const game = games[gameId];
+      game.currentIndex = 0;
+      const gameTitle = document.createElement('h3');
+      gameTitle.style = "font-size: 1.2rem; margin-top: 0;";
+      gameTitle.textContent = game.title;
+      gameContainer.appendChild(gameTitle);
+      const gameDescription = document.createElement('p');
+      gameDescription.style = "font-size: 0.7rem; margin-bottom: 10px;";
+      gameDescription.textContent = game.description;
+      gameContainer.appendChild(gameDescription);
+      if (gameId === 'phonics') { renderPhonicsGame(); }
+      else if (gameId === 'expression') { renderExpressionGame(); }
+      else if (gameId === 'robot') { renderRobotChat(); }
+      else if (gameId === 'shapes') { renderShapeGame(); }
+      showModal('game-modal');
+    }
+    
+    function renderPhonicsGame() {
+      const gameArea = document.getElementById('game-container');
+      const currentWord = games.phonics.questions[games.phonics.currentIndex];
+      if (!currentWord) { playTone("C5"); showMessage('You completed the puzzle! Great job!'); closeModal('game-modal'); return; }
+      const questionArea = document.createElement('div');
+      questionArea.innerHTML = `<h4 style="font-size: 0.8rem; margin-bottom: 10px;">What sound does "${currentWord.word}" start with?</h4><div style="display: flex; justify-content: center; gap: 10px;"><button onclick="checkPhonicsAnswer('B')">B</button><button onclick="checkPhonicsAnswer('C')">C</button><button onclick="checkPhonicsAnswer('D')">D</button></div>`;
+      gameArea.appendChild(questionArea);
+    }
+    function checkPhonicsAnswer(selectedSound) {
+      const currentWord = games.phonics.questions[games.phonics.currentIndex];
+      if (selectedSound === currentWord.sound) { playTone("C5"); showMessage('Correct! That\'s right!'); games.phonics.currentIndex++; renderPhonicsGame(); }
+      else { playTone("C3"); showMessage('Oops, try again!'); }
+    }
+    function renderExpressionGame() {
+      const gameArea = document.getElementById('game-container');
+      const currentQuestion = games.expression.questions[games.expression.currentIndex];
+      if (!currentQuestion) { playTone("C5"); showMessage('You\'ve mastered your emotions! Fantastic!'); closeModal('game-modal'); return; }
+      const questionArea = document.createElement('div');
+      questionArea.innerHTML = `<div style="font-size: 4rem; margin-bottom: 20px;">${currentQuestion.emoji}</div><div style="display: flex; justify-content: center; gap: 10px;"><button onclick="checkExpressionAnswer('Happy')">Happy</button><button onclick="checkExpressionAnswer('Sad')">Sad</button><button onclick="checkExpressionAnswer('Angry')">Angry</button></div>`;
+      gameArea.appendChild(questionArea);
+    }
+    function checkExpressionAnswer(selectedEmotion) {
+      const currentQuestion = games.expression.questions[games.expression.currentIndex];
+      if (selectedEmotion === currentQuestion.emotion) { playTone("C5"); showMessage('You got it!'); games.expression.currentIndex++; renderExpressionGame(); }
+      else { playTone("C3"); showMessage('Not quite. Try another one!'); }
+    }
+    function renderRobotChat() {
+      const gameArea = document.getElementById('game-container');
+      gameArea.innerHTML = `<div id="chat-box" style="height: 200px; border: 4px solid black; background: #fff; padding: 10px; overflow-y: scroll; margin-bottom: 10px; text-align: left; font-size: 0.7rem; line-height: 1.5;"><p><strong>Robot:</strong> Beep boop! Hello, I am your friendly chat bot. How can I help you?</p></div><div style="display: flex; gap: 5px;"><input type="text" id="user-input" placeholder="Type your message..." style="flex-grow: 1; padding: 5px; border: 4px solid black; font-family: 'Press Start 2P', cursive; font-size: 0.6rem;"><button onclick="sendRobotMessage()">Send</button></div>`;
+    }
+    function sendRobotMessage() {
+      const input = document.getElementById('user-input');
+      const chatBox = document.getElementById('chat-box');
+      const userMessage = input.value.trim();
+      if (!userMessage) return;
+      playTone("A2");
+      const userChat = document.createElement('p');
+      userChat.innerHTML = `<strong>You:</strong> ${userMessage}`;
+      chatBox.appendChild(userChat);
+      const robotResponse = document.createElement('p');
+      let responseText = "I don't understand that. Beep boop!";
+      if (userMessage.toLowerCase().includes('hello') || userMessage.toLowerCase().includes('hi')) { responseText = "Hello, friend! How are you?"; }
+      else if (userMessage.toLowerCase().includes('feeling') || userMessage.toLowerCase().includes('happy')) { responseText = "That's great to hear! Let's play a game!"; }
+      setTimeout(() => { playTone("A2"); robotResponse.innerHTML = `<strong>Robot:</strong> ${responseText}`; chatBox.appendChild(robotResponse); chatBox.scrollTop = chatBox.scrollHeight; }, 1000);
+      input.value = '';
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+    function renderShapeGame() {
+      const gameArea = document.getElementById('game-container');
+      const currentQuestion = games.shapes.questions[games.shapes.currentIndex];
+      if (!currentQuestion) { playTone("C5"); showMessage('You completed the shapes game! Great job!'); closeModal('game-modal'); return; }
+      speak(`What shape is this?`);
+      const questionArea = document.createElement('div');
+      questionArea.innerHTML = `<div style="font-size: 4rem; margin-bottom: 20px;">${currentQuestion.shape}</div><div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;">${currentQuestion.options.map(option => `<button onclick="checkShapeAnswer('${option}')">${option}</button>`).join('')}</div>`;
+      gameArea.appendChild(questionArea);
+    }
+    function checkShapeAnswer(selectedAnswer) {
+      const currentQuestion = games.shapes.questions[games.shapes.currentIndex];
+      if (selectedAnswer === currentQuestion.correct) { playTone("C5"); speak('Great job! That’s correct!'); games.shapes.currentIndex++; renderShapeGame(); }
+      else { playTone("C3"); speak('Oops! Try again.'); showMessage('Oops! Try again.'); }
+    }
+  </script>
+</body>
+</html>
